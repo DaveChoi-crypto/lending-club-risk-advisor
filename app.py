@@ -35,7 +35,7 @@ pio.templates["advisor"] = go.layout.Template(layout=go.Layout(
     margin=dict(l=18, r=28, t=64, b=16)))
 pio.templates.default = "plotly_white+advisor"
 
-st.set_page_config(page_title="Loan Default Risk Advisor", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Loan Default Risk Advisor", page_icon="📊", layout="wide", initial_sidebar_state="expanded")
 
 st.markdown("""
 <style>
@@ -43,6 +43,8 @@ st.markdown("""
 html, body, [class*="css"], .stMarkdown, .stText, button, input, select, textarea { font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif; }
 .stApp { background: #F5F6F8; }
 #MainMenu, footer, [data-testid="stToolbar"] { visibility: hidden; }
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"] { visibility: visible !important; }
+[data-testid="stExpandSidebarButton"] svg { color: #14213D; }
 [data-testid="stHeader"] { background: transparent; }
 .block-container { padding-top: 1.6rem; max-width: 1320px; }
 h1, h2, h3 { color: #14213D; letter-spacing: -0.01em; }
@@ -69,7 +71,7 @@ h3 { font-weight: 650; }
 
 /* cards */
 [data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 16px 18px;
-                           box-shadow: 0 1px 2px rgba(20,33,61,.04); }
+                           box-shadow: 0 1px 2px rgba(20,33,61,.04); min-height: 130px; }
 [data-testid="stMetricLabel"] p { font-size: 13px; color: #5B6577; font-weight: 500; }
 [data-testid="stMetricValue"] { color: #14213D; font-weight: 650; }
 [data-testid="stVerticalBlockBorderWrapper"] { background: #FFFFFF; border-radius: 16px !important; border-color: #E3E6EB !important;
@@ -86,7 +88,7 @@ h3 { font-weight: 650; }
 @media (max-width: 1100px) { .kgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .kgrid { grid-template-columns: 1fr; } .hero h1 { font-size: 30px; } }
 .kcard { background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 20px 22px; box-shadow: 0 2px 10px rgba(20,33,61,.05); }
-.khead { font-size: 14px; font-weight: 600; color: #14213D; display: flex; gap: 10px; align-items: center; }
+.khead { font-size: 14px; font-weight: 600; color: #14213D; display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .knum { font-size: 11px; font-weight: 700; color: #B8893B; background: #F6EEDF; border-radius: 6px; padding: 3px 7px; }
 .kval { font-family: 'Source Serif 4', Georgia, serif; font-size: 38px; font-weight: 600; color: #14213D; margin: 14px 0 4px; }
 .kdesc { font-size: 14px; color: #3B4556; min-height: 40px; }
@@ -333,8 +335,8 @@ st.markdown(f"""
   <p>Estimate the chance that a consumer loan will not be repaid, see what drives it, and get a plain-language explanation for the credit decision.</p>
   <div class="chips">
     <div class="chip"><b>786,820</b><span>Lending Club loans, 2012–2015</span></div>
-    <div class="chip"><b>{_r.loc[('Gradient boosting', 'full'), 'test_AUC_2015']:.3f}</b><span>AUC on unseen 2015 loans</span></div>
-    <div class="chip"><b>{_r.loc[('Gradient boosting', 'full'), 'capture_top20_pct']:.0f}%</b><span>of defaults in the riskiest 20%</span></div>
+    <div class="chip"><b>{_r.loc[('Gradient boosting', 'borrower'), 'test_AUC_2015']:.3f}</b><span>AUC on 2015 loans, application data only</span></div>
+    <div class="chip"><b>{_r.loc[('Gradient boosting', 'borrower'), 'capture_top20_pct']:.0f}%</b><span>of defaults in the riskiest 20%</span></div>
     <div class="chip"><b>No location data</b><span>state excluded for fairness</span></div>
   </div>
 </div>
@@ -351,17 +353,16 @@ with tab0:
     _cal = _cal[_cal["model"].str.startswith("Gradient")]
     _hi = {**META["samples"]["High-risk example"], "application_type": "Individual"}
     _hi_60, _hi_36 = predict("borrower", {**_hi, "term_months": 60.0}), predict("borrower", {**_hi, "term_months": 36.0})
-    _cap = _res.loc[("Gradient boosting", "full"), "capture_top20_pct"]
+    _cap = _res.loc[("Gradient boosting", "borrower"), "capture_top20_pct"]
     _auc_b = _res.loc[("Gradient boosting", "borrower"), "test_AUC_2015"]
     _auc_g = _res.loc[("Logistic regression", "grade only"), "test_AUC_2015"]
     _t36, _t60 = _term.loc[36, "default_rate_pct"], _term.loc[60, "default_rate_pct"]
     _p20, _p0 = _pol.loc[20], _pol.loc[0]
 
-    _auc_f = _res.loc[("Gradient boosting", "full"), "test_AUC_2015"]
     _pred, _obs = _cal["mean_predicted_pct"].mean(), _cal["observed_default_pct"].mean()
     cards = [
         ("01", "Risky loans can be spotted in advance", f"{_cap:.1f}%", "of all 2015 defaults sit in the riskiest 20% of loans",
-         f"About twice what a random 20% would catch · AUC {_auc_f:.3f}"),
+         "About twice what a random 20% would catch · borrower details only"),
         ("02", "The platform's grade is not needed", f"{_auc_b:.3f}", f"AUC from borrower details alone, vs {_auc_g:.3f} for the grade alone",
          "A lender can score applicants from its own application form"),
         ("03", "Loan term is the biggest single lever", f"{_t60:.1f}%", f"default rate on 60-month loans, vs {_t36:.1f}% on 36-month",
@@ -392,7 +393,7 @@ Try any application in the Loan assessment tab.</div>
 
 # ================================================================ TAB 1
 with tab1:
-    st.subheader("1. Enter an application or load an example")
+    st.subheader("1. Enter an application or load an example", anchor=False)
     bcols = st.columns(3)
     for col, name in zip(bcols, META["samples"]):
         col.button(name, width="stretch", on_click=set_values,
@@ -460,7 +461,7 @@ with tab1:
     alt_term = 36.0 if float(row["term_months"]) == 60.0 else 60.0
     p_alt = predict(model_key, {**row, "term_months": alt_term})
 
-    st.subheader("2. Risk assessment")
+    st.subheader("2. Risk assessment", anchor=False)
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Probability of default", f"{100 * p:.1f}%",
               delta=(f"{100 * (p - p_typ):+.1f} pts vs median" if abs(p - p_typ) >= 0.0005 else None),
@@ -493,7 +494,7 @@ with tab1:
                           yaxis=dict(autorange="reversed"),
                           xaxis=dict(range=[min(-span * 0.4, float(dd["Points"].min()) * 1.5), span],
                                      title="Orange raises risk, blue lowers it", zeroline=True))
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
     with right:
         st.markdown("**How to read this**")
         st.markdown(
@@ -505,7 +506,7 @@ with tab1:
         model_name = "Platform model (with grade and rate)" if use_platform else "Borrower-only model"
         st.caption(f"Scored with: {model_name}.")
 
-    st.subheader("3. Plain-language explanation")
+    st.subheader("3. Plain-language explanation", anchor=False)
     ctx = {
         "application": {LABELS[k]: (None if (isinstance(v, float) and np.isnan(v)) else v)
                         for k, v in row.items() if k in NUM[model_key] + CAT[model_key] and k != "application_type"},
@@ -538,7 +539,7 @@ with tab1:
 
 # ================================================================ TAB 2
 with tab2:
-    st.subheader("What the 2012-2015 loan book shows")
+    st.subheader("What the 2012-2015 loan book shows", anchor=False)
     st.caption("786,820 Lending Club loans issued 2012-2015 with a known outcome (repaid or defaulted).")
     g = load_table("grade")
     yr = load_table("year")
@@ -553,7 +554,7 @@ with tab2:
         fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
         fig.update_layout(title=f"Default rate climbs from {a.default_rate_pct}% (grade A) to {gg.default_rate_pct}% (grade G)",
                           yaxis_title="Default rate (%)", xaxis_title="Lending Club grade", font=dict(size=14), height=400)
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
     with r1b:
         names = {"fico_mean": "FICO score", "dti": "Debt-to-income (%)", "annual_inc": "Annual income",
                  "revol_util": "Revolving utilization (%)", "inq_last_6mths": "Inquiries, last 6 months"}
@@ -565,7 +566,7 @@ with tab2:
         lo, hi = t["default_rate_pct"].min(), t["default_rate_pct"].max()
         fig.update_layout(title=f"{names[var]}: default rate ranges from {lo}% to {hi}% across groups",
                           yaxis_title="Default rate (%)", xaxis_title=names[var], font=dict(size=14), height=400)
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
     term_t = load_table("term")
     r2a, r2b = st.columns(2)
@@ -578,7 +579,7 @@ with tab2:
         fig.update_layout(title=f"60-month loans default {t60 / t36:.1f}x as often as 36-month loans",
                           yaxis=dict(title="Default rate (%)", range=[0, max(t60, 1) * 1.25]), xaxis_title="Loan term",
                           font=dict(size=14), height=430, showlegend=False)
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
     with r2b:
         fig = px.line(yr, x="year", y="default_rate_pct", markers=True, text="default_rate_pct",
                       color_discrete_sequence=[ORANGE])
@@ -587,7 +588,7 @@ with tab2:
                                 f"to {yr.iloc[-1].default_rate_pct}% ({int(yr.iloc[-1].year)})",
                           yaxis=dict(title="Default rate (%)", range=[0, 25]), xaxis=dict(dtick=1, title="Year issued"),
                           font=dict(size=14), height=430)
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
     r3a, r3b = st.columns(2)
     with r3a:
@@ -599,7 +600,7 @@ with tab2:
         fig.update_layout(title=f"Grade and rate overlap ({m.loc['grade (A=1..G=7)', 'int_rate']:.2f}); "
                                 f"FICO much less ({m.loc['grade (A=1..G=7)', 'fico_mean']:.2f})",
                           font=dict(size=13), height=430, coloraxis_showscale=False)
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
         st.caption("Rank correlation (Spearman). 1 = always move together, 0 = unrelated, negative = opposite directions.")
     with r3b:
         st.markdown("**What this means**")
@@ -618,7 +619,7 @@ with tab3:
     def auc(model, feats):
         return float(res[(res["model"] == model) & (res["features"] == feats)]["test_AUC_2015"].iloc[0])
 
-    st.subheader("Answers to the research questions (2015 test loans)")
+    st.subheader("Answers to the research questions (2015 test loans)", anchor=False)
     best_full = max(auc("Gradient boosting", "full"), auc("Logistic regression", "full"))
     best_bor = max(auc("Gradient boosting", "borrower"), auc("Logistic regression", "borrower"))
     k1, k2, k3 = st.columns(3)
@@ -637,7 +638,7 @@ with tab3:
     show = show.rename(columns={"model": "Model", "features": "Data used"})
     st.dataframe(show, hide_index=True, width="stretch")
 
-    st.subheader("Lending policy simulator (2015 loans, borrower-only model)")
+    st.subheader("Lending policy simulator (2015 loans, borrower-only model)", anchor=False)
     top = st.select_slider("Decline the riskiest share of applications", options=pol["decline_top_pct"].tolist(), value=20,
                            format_func=lambda v: f"{v}%")
     r = pol[pol["decline_top_pct"] == top].iloc[0]
@@ -662,23 +663,24 @@ with tab3:
         fig.update_layout(title="Do predicted probabilities match reality?", xaxis_title="Predicted default probability (%)",
                           yaxis_title="Observed default rate (%)", font=dict(size=14), height=420,
                           legend=dict(orientation="h", y=-0.25))
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
         st.caption(f"Each dot is one tenth of 2015 loans, sorted by predicted risk. On average the model predicted "
                    f"{cal['mean_predicted_pct'].mean():.1f}% and {cal['observed_default_pct'].mean():.1f}% defaulted: "
                    "2015 was riskier than the training years, so the ranking held but the level ran low.")
     with c2:
         imp = load_table("importance").head(10).iloc[::-1]
+        imp["AUC_drop"] = imp["AUC_drop"].round(3)
         imp["feature"] = imp["feature"].map(lambda f: LABELS.get(f, f))
         fig = px.bar(imp, x="AUC_drop", y="feature", orientation="h", color_discrete_sequence=[NAVY], text="AUC_drop")
         fig.update_traces(texttemplate="%{text:.3f}", textposition="outside", cliponaxis=False)
         fig.update_xaxes(range=[0, float(imp["AUC_drop"].max()) * 1.2])
         fig.update_layout(title="Most important borrower variables", xaxis_title="Drop in AUC when the variable is shuffled",
                           yaxis_title="", font=dict(size=14), height=420)
-        st.plotly_chart(fig, width="stretch", theme=None)
+        st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
     with st.expander("By loan term, fairness check, and limitations"):
-        st.dataframe(load_table("by_term"), hide_index=True, width="stretch")
-        st.dataframe(load_table("fairness"), hide_index=True, width="stretch")
+        st.dataframe(load_table("by_term").rename(columns={"term": "Loan term", "loans": "Loans (2015)", "default_rate_pct": "Actual default rate (%)", "mean_predicted_pct": "Mean predicted (%)", "AUC_within_term": "AUC within term"}), hide_index=True, width="stretch")
+        st.dataframe(load_table("fairness").rename(columns={"model": "Model", "test_AUC_2015": "AUC (2015)"}), hide_index=True, width="stretch")
         st.markdown(
             "- **Fairness**: state of residence is excluded because location can stand in for protected characteristics. "
             "The table above shows the accuracy cost of that choice.\n"
