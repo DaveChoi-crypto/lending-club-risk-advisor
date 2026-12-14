@@ -464,13 +464,13 @@ with tab1:
     st.subheader("2. Risk assessment", anchor=False)
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Probability of default", f"{100 * p:.1f}%",
-              delta=(f"{100 * (p - p_typ):+.1f} pts vs median" if abs(p - p_typ) >= 0.0005 else None),
+              delta=(f"{100 * (p - p_typ):+.1f} vs median" if abs(p - p_typ) >= 0.0005 else None),
               delta_color="inverse")
     m2.markdown(f'<div class="band-card"><div class="lbl">Risk band</div>'
                 f'<span class="badge" style="background:{BAND_COLORS.get(band, GREY)}">{band}</span>'
                 f'<div class="lbl" style="margin:10px 0 0">Low &lt;10% · Moderate 10–20% · High 20–30% · Very high 30%+</div></div>',
                 unsafe_allow_html=True)
-    m3.metric("Actual default rate, this band", f"{band_rate:.1f}%",
+    m3.metric("Band default rate", f"{band_rate:.1f}%",
               help=f"Share of 2015 test loans in the {band} band that defaulted. {band_share:.1f}% of 2015 loans fell in this band.")
     m4.metric("Expected loss", f"${el:,.0f}", help=f"Probability of default x loan amount x {lgd}% loss assumption.")
     band_alt = band_of(p_alt, model_key)[0]
@@ -489,10 +489,10 @@ with tab1:
             marker_color=[ORANGE if v > 0 else BLUE for v in dd["Points"]],
             text=[f"{v:+.1f}" for v in dd["Points"]], textposition="outside", cliponaxis=False))
         span = max(5.0, float(dd["Points"].abs().max()) * 1.35)
-        fig.update_layout(title="What moves this score (percentage points vs the median applicant)",
+        fig.update_layout(title="What moves this score (points vs median applicant)",
                           height=340, margin=dict(l=10, r=40, t=50, b=10), font=dict(size=14),
                           yaxis=dict(autorange="reversed"),
-                          xaxis=dict(range=[min(-span * 0.4, float(dd["Points"].min()) * 1.5), span],
+                          xaxis=dict(range=[min(-span * 0.4, float(dd["Points"].min()) * 2.3), span],
                                      title="Orange raises risk, blue lowers it", zeroline=True))
         st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
     with right:
