@@ -516,7 +516,8 @@ with tab1:
         "median_applicant_pct": round(100 * p_typ, 1),
         "risk_drivers": [{"group": d["group"], "change_pp": round(d["pp"], 1),
                           "variables_in_group": [LABELS[m] for m in d["members"]]} for d in drv],
-        "what_if_other_term": {"term_months": int(alt_term), "probability_of_default_pct": round(100 * p_alt, 1)},
+        "what_if_other_term": {"term_months": int(alt_term), "probability_of_default_pct": round(100 * p_alt, 1),
+                               "risk_band": band_alt, "change_pp": round(100 * (p_alt - p), 1)},
         "expected_loss_usd": round(el), "loss_given_default_assumption_pct": lgd,
     }
     q = st.text_input("Optional follow-up question for the assistant",
