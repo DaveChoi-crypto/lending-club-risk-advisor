@@ -48,7 +48,7 @@ Add a Groq key in `.streamlit/secrets.toml` (never commit this file):
 
 ```
 GROQ_API_KEY = "your key"
-GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_MODEL = "openai/gpt-oss-120b"
 ```
 
 Without a key the app still works and shows a standard template explanation.

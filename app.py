@@ -132,20 +132,71 @@ def band_of(p, model_key):
 
 
 # ---------------------------------------------------------------- LLM
-def call_groq(context):
-    key = st.secrets.get("GROQ_API_KEY", None) if hasattr(st, "secrets") else None
+GROQ_URL = "https://api.groq.com/openai/v1"
+
+
+class GroqError(Exception):
+    pass
+
+
+def groq_headers():
+    key = str(st.secrets.get("GROQ_API_KEY", "")).strip()
     if not key:
-        raise RuntimeError("No GROQ_API_KEY in Streamlit secrets")
-    model = st.secrets.get("GROQ_MODEL", "llama-3.3-70b-versatile")
-    resp = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        json={"model": model, "temperature": 0.2, "max_tokens": 450,
-              "messages": [{"role": "system", "content": load_prompt()},
-                           {"role": "user", "content": json.dumps(context, indent=1)}]},
-        timeout=25)
-    resp.raise_for_status()
-    return resp.json()["choices"][0]["message"]["content"].strip(), model
+        raise GroqError("no GROQ_API_KEY in Streamlit secrets")
+    return {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+            "User-Agent": "loan-default-risk-advisor/1.0"}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def available_models(_headers_key):
+    """Chat models this Groq key can use, best models first."""
+    r = requests.get(f"{GROQ_URL}/models", headers=groq_headers(), timeout=15)
+    if r.status_code != 200:
+        return []
+    ids = [m.get("id", "") for m in r.json().get("data", []) if m.get("active", True)]
+    ids = [i for i in ids if not any(w in i for w in ("whisper", "tts", "guard", "embed", "vision"))]
+    rank = lambda i: (("gpt-oss-120b" not in i), ("gpt-oss" not in i), ("70b" not in i and "120b" not in i), i)
+    return sorted(ids, key=rank)
+
+
+def post_chat(model, context):
+    body = {"model": model, "temperature": 0.2, "max_tokens": 450,
+            "messages": [{"role": "system", "content": load_prompt()},
+                         {"role": "user", "content": json.dumps(context, indent=1)}]}
+    if "gpt-oss" in model:  # reasoning model: keep its thinking short and leave room for the answer
+        body.update({"reasoning_effort": "low", "max_tokens": 1500})
+    return requests.post(f"{GROQ_URL}/chat/completions", headers=groq_headers(), timeout=40, json=body)
+
+
+def call_groq(context):
+    """Returns (text, model used). Falls back to another available model if the configured one is refused."""
+    wanted = str(st.secrets.get("GROQ_MODEL", "openai/gpt-oss-120b")).strip()
+    tried, last = [], None
+    candidates = [wanted]
+    for _ in range(4):
+        if not candidates:
+            break
+        model = candidates.pop(0)
+        if model in tried:
+            continue
+        tried.append(model)
+        r = post_chat(model, context)
+        if r.status_code == 200:
+            text = (r.json()["choices"][0]["message"].get("content") or "").strip()
+            if text:
+                return text, model
+            last = f"empty answer from {model}"
+            continue
+        try:
+            msg = r.json().get("error", {}).get("message", "")
+        except ValueError:
+            msg = r.text
+        last = f"HTTP {r.status_code}: {msg[:160]}"
+        if r.status_code in (400, 404) and len(tried) == 1:  # model name refused: try what this key can use
+            candidates = [m for m in available_models("k") if m not in tried][:3]
+        elif r.status_code != 404:
+            break
+    raise GroqError(last or "no model available")
 
 
 def template_explanation(ctx):
@@ -171,7 +222,7 @@ with st.sidebar:
                              help="Off: the score uses only information from the application (borrower-only model). "
                                   "On: it also uses the platform's own grade and rate (platform model).")
     model_key = "full" if use_platform else "borrower"
-    lgd = st.slider("Share of principal lost if a loan defaults (assumption)", 30, 100, 70, 5,
+    lgd = st.slider("Share of principal lost if a loan defaults (assumption)", 30, 100, 70, 5, format="%d%%",
                     help="Used only for the expected-loss figure. Set it to your own recovery experience.")
     st.divider()
     st.caption("Model: gradient boosting trained on 411,274 Lending Club loans issued 2012-2014 "
@@ -255,7 +306,8 @@ with tab1:
     st.subheader("2. Risk assessment")
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Probability of default", f"{100 * p:.1f}%",
-              delta=f"{100 * (p - p_typ):+.1f} pts vs median applicant", delta_color="inverse")
+              delta=(f"{100 * (p - p_typ):+.1f} pts vs median applicant" if abs(p - p_typ) >= 0.0005 else None),
+              delta_color="inverse")
     m2.metric("Risk band", band, help="Bands: Low under 10%, Moderate 10-20%, High 20-30%, Very high 30% and above.")
     m3.metric("Observed default rate in this band", f"{band_rate:.1f}%",
               help=f"Share of 2015 test loans in the {band} band that defaulted. {band_share:.1f}% of 2015 loans fell in this band.")
@@ -309,7 +361,7 @@ with tab1:
                 st.session_state["explanation"] = (text, f"Generated by {used} via Groq. Check it against the numbers above.")
             except Exception as e:  # rate limit, no key, network
                 st.session_state["explanation"] = (template_explanation(ctx),
-                                                   f"AI assistant unavailable ({type(e).__name__}); showing the standard template.")
+                                                   f"AI assistant unavailable ({str(e)[:200]}); showing the standard template.")
     if st.session_state.get("explanation"):
         text, note = st.session_state["explanation"]
         st.info(text)
@@ -329,7 +381,7 @@ with tab2:
         a, gg = g.iloc[0], g.iloc[-1]
         fig = px.bar(g, x="grade", y="default_rate_pct", text="default_rate_pct",
                      color_discrete_sequence=[ORANGE])
-        fig.update_traces(texttemplate="%{text}%", textposition="outside")
+        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
         fig.update_layout(title=f"Default rate climbs from {a.default_rate_pct}% (grade A) to {gg.default_rate_pct}% (grade G)",
                           yaxis_title="Default rate (%)", xaxis_title="Lending Club grade", font=dict(size=14), height=400)
         st.plotly_chart(fig, width="stretch")
@@ -340,7 +392,7 @@ with tab2:
         t = bins[bins["variable"] == var]
         fig = px.bar(t, x="bin", y="default_rate_pct", text="default_rate_pct", color_discrete_sequence=[NAVY],
                      hover_data={"loans": ":,"})
-        fig.update_traces(texttemplate="%{text}%", textposition="outside")
+        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
         lo, hi = t["default_rate_pct"].min(), t["default_rate_pct"].max()
         fig.update_layout(title=f"{names[var]}: default rate ranges from {lo}% to {hi}% across groups",
                           yaxis_title="Default rate (%)", xaxis_title=names[var], font=dict(size=14), height=400)
@@ -361,7 +413,7 @@ with tab2:
     with r2b:
         fig = px.line(yr, x="year", y="default_rate_pct", markers=True, text="default_rate_pct",
                       color_discrete_sequence=[ORANGE])
-        fig.update_traces(texttemplate="%{text}%", textposition="top center")
+        fig.update_traces(texttemplate="%{text:.1f}%", textposition="top center")
         fig.update_layout(title=f"Defaults rose from {yr.iloc[0].default_rate_pct}% ({int(yr.iloc[0].year)}) "
                                 f"to {yr.iloc[-1].default_rate_pct}% ({int(yr.iloc[-1].year)})",
                           yaxis=dict(title="Default rate (%)", range=[0, 25]), xaxis=dict(dtick=1, title="Year issued"),
@@ -393,6 +445,7 @@ with tab3:
                                "precision_top20_pct": "Default rate inside riskiest 20% (%)"})
     show["features"] = show["features"].map({"borrower": "Borrower data only", "full": "Borrower + grade + rate",
                                              "grade only": "Lending Club grade only"})
+    show = show.rename(columns={"model": "Model", "features": "Data used"})
     st.dataframe(show, hide_index=True, width="stretch")
 
     st.subheader("Lending policy simulator (2015 loans, borrower-only model)")
@@ -403,7 +456,8 @@ with tab3:
     s1, s2, s3, s4 = st.columns(4)
     s1.metric("Defaults avoided", f"{int(r.defaults_avoided):,}")
     s2.metric("Good loans declined", f"{int(r.good_loans_declined):,}")
-    s3.metric("Defaulted principal avoided", f"${r.defaulted_principal_avoided_musd:,.1f}M")
+    s3.metric("Principal of avoided defaults", f"${r.defaulted_principal_avoided_musd:,.1f}M",
+              help="Original loan amount of the defaults avoided. The real loss avoided is smaller, because part was repaid before default.")
     s4.metric("Default rate of approved loans", f"{r.approved_default_rate_pct}%",
               delta=f"{r.approved_default_rate_pct - base.approved_default_rate_pct:+.1f} pts", delta_color="inverse")
     st.caption("Every policy trades avoided defaults against good customers turned away. The lender chooses the balance.")
@@ -426,7 +480,8 @@ with tab3:
     with c2:
         imp = load_table("importance").head(10).iloc[::-1]
         imp["feature"] = imp["feature"].map(lambda f: LABELS.get(f, f))
-        fig = px.bar(imp, x="AUC_drop", y="feature", orientation="h", color_discrete_sequence=[NAVY])
+        fig = px.bar(imp, x="AUC_drop", y="feature", orientation="h", color_discrete_sequence=[NAVY], text="AUC_drop")
+        fig.update_traces(texttemplate="%{text:.3f}", textposition="outside", cliponaxis=False)
         fig.update_layout(title="Most important borrower variables", xaxis_title="Drop in AUC when the variable is shuffled",
                           yaxis_title="", font=dict(size=14), height=420)
         st.plotly_chart(fig, width="stretch")
