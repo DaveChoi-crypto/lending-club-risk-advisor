@@ -4,10 +4,13 @@ A Streamlit app that estimates the probability that a consumer loan will default
 
 QM 38900 Using AI for Business Analytics, Purdue University. Individual project by Injae (Dave) Choi.
 
+Live app: https://lending-club-risk-advisor.streamlit.app/
+
 ## What it does
 
 | Tab | Purpose |
 |---|---|
+| Key findings | The answer first: four findings from the 2015 test loans and three actions for a lender. |
 | Loan assessment | Enter an application (or load one of three real 2015 loans), get the probability of default, risk band, expected loss and the groups of details that move the score. "Explain this result" asks the LLM for a short explanation. |
 | Portfolio insights | Default rates by grade, by borrower variable (FICO, debt-to-income, income, revolving utilization, inquiries), overlap between grade, interest rate and FICO, and the trend by year. |
 | Model performance | Answers to the three research questions, model comparison, a lending policy simulator, calibration and variable importance. |
