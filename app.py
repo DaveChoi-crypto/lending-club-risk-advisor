@@ -14,13 +14,109 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import plotly.io as pio
 import requests
 import streamlit as st
 
 ROOT = Path(__file__).parent
-ORANGE, GREY, BLUE, NAVY = "#C8702A", "#9AA3AD", "#2A6F97", "#1F3A5F"
+ORANGE, GREY, BLUE, NAVY = "#C8702A", "#9AA3AD", "#2E6F95", "#1F3A5F"
+INK, GOLD = "#14213D", "#B8893B"
+BAND_COLORS = {"Low": "#2E6F95", "Moderate": "#B8893B", "High": "#C8702A", "Very high": "#9B2C2C"}
+
+# One chart style for the whole app
+pio.templates["advisor"] = go.layout.Template(layout=go.Layout(
+    font=dict(family="Inter, -apple-system, Segoe UI, sans-serif", size=13, color="#2B3445"),
+    title=dict(font=dict(size=16, color=INK, family="Inter, sans-serif"), x=0, xanchor="left", y=0.97),
+    paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF",
+    colorway=[NAVY, ORANGE, GOLD, BLUE, GREY],
+    xaxis=dict(gridcolor="#E6E8EC", linecolor="#D5D9E0", zerolinecolor="#C9CED6", tickfont=dict(color="#5B6577")),
+    yaxis=dict(gridcolor="#E6E8EC", linecolor="#D5D9E0", zerolinecolor="#C9CED6", tickfont=dict(color="#5B6577")),
+    hoverlabel=dict(bgcolor="white", font=dict(family="Inter, sans-serif", size=13)),
+    margin=dict(l=18, r=28, t=64, b=16)))
+pio.templates.default = "plotly_white+advisor"
 
 st.set_page_config(page_title="Loan Default Risk Advisor", page_icon="📊", layout="wide")
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap');
+html, body, [class*="css"], .stMarkdown, .stText, button, input, select, textarea { font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif; }
+.stApp { background: #F5F6F8; }
+#MainMenu, footer, [data-testid="stToolbar"] { visibility: hidden; }
+[data-testid="stHeader"] { background: transparent; }
+.block-container { padding-top: 1.6rem; max-width: 1320px; }
+h1, h2, h3 { color: #14213D; letter-spacing: -0.01em; }
+h3 { font-weight: 650; }
+
+/* hero */
+.hero { background: linear-gradient(120deg, #14213D 0%, #1F3A5F 62%, #2E5476 100%); border-radius: 18px;
+        padding: 30px 36px 26px; color: #F5F6F8; margin-bottom: 18px; box-shadow: 0 10px 30px rgba(20,33,61,.18); }
+.hero .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #E2C38A; font-weight: 600; }
+.hero h1 { font-family: 'Source Serif 4', Georgia, serif; color: #FFFFFF; font-size: 40px; margin: 6px 0 6px; padding: 0; }
+.hero p { color: #C9D3E2; font-size: 16px; margin: 0 0 18px; max-width: 820px; }
+.chips { display: flex; gap: 12px; flex-wrap: wrap; }
+.chip { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 10px 16px; min-width: 150px; }
+.chip b { display: block; font-size: 22px; color: #FFFFFF; font-weight: 650; }
+.chip span { font-size: 12px; color: #AEBBD0; }
+
+/* tabs as a segmented control */
+[role="tablist"] { gap: 6px; background: #E6E9EF; padding: 5px; border-radius: 12px; width: fit-content; border: none; }
+[data-testid="stTab"] { border-radius: 9px; padding: 8px 20px !important; height: auto; color: #4A5568; }
+[data-testid="stTab"] p { font-size: 14px; font-weight: 500; }
+[data-testid="stTab"][aria-selected="true"] { background: #FFFFFF; box-shadow: 0 1px 4px rgba(20,33,61,.14); }
+[data-testid="stTab"][aria-selected="true"] p { color: #14213D; font-weight: 600; }
+[data-testid="stTabs"] [data-baseweb="tab-highlight"], [data-testid="stTabs"] [data-baseweb="tab-border"] { display: none; }
+
+/* cards */
+[data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 16px 18px;
+                           box-shadow: 0 1px 2px rgba(20,33,61,.04); }
+[data-testid="stMetricLabel"] p { font-size: 13px; color: #5B6577; font-weight: 500; }
+[data-testid="stMetricValue"] { color: #14213D; font-weight: 650; }
+[data-testid="stVerticalBlockBorderWrapper"] { background: #FFFFFF; border-radius: 16px !important; border-color: #E3E6EB !important;
+                                               box-shadow: 0 2px 10px rgba(20,33,61,.05); }
+[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetric"] { border: none; box-shadow: none; padding: 4px 0; background: transparent; }
+[data-testid="stPlotlyChart"] { background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(20,33,61,.04); }
+[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
+[data-testid="stExpander"] details { background: #FFFFFF; border-radius: 12px; border-color: #E3E6EB; }
+
+/* key findings */
+.answer { font-family: 'Source Serif 4', Georgia, serif; font-size: 30px; line-height: 1.25; color: #14213D; font-weight: 600; margin: 6px 0 6px; max-width: 1050px; }
+.answer-sub { color: #6B7385; font-size: 14px; margin-bottom: 18px; }
+.kgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 26px; }
+@media (max-width: 1100px) { .kgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .kgrid { grid-template-columns: 1fr; } .hero h1 { font-size: 30px; } }
+.kcard { background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 20px 22px; box-shadow: 0 2px 10px rgba(20,33,61,.05); }
+.khead { font-size: 14px; font-weight: 600; color: #14213D; display: flex; gap: 10px; align-items: center; }
+.knum { font-size: 11px; font-weight: 700; color: #B8893B; background: #F6EEDF; border-radius: 6px; padding: 3px 7px; }
+.kval { font-family: 'Source Serif 4', Georgia, serif; font-size: 38px; font-weight: 600; color: #14213D; margin: 14px 0 4px; }
+.kdesc { font-size: 14px; color: #3B4556; min-height: 40px; }
+.kfoot { font-size: 12.5px; color: #7A8394; border-top: 1px solid #EEF0F4; margin-top: 14px; padding-top: 10px; }
+.acts { display: grid; gap: 10px; }
+.act { display: flex; gap: 14px; align-items: flex-start; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 14px 18px; }
+.act b { color: #14213D; font-size: 15px; } .act span { color: #4A5568; font-size: 14px; }
+.actn { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #14213D; color: #E2C38A !important; font-weight: 700;
+        display: flex; align-items: center; justify-content: center; font-size: 13px !important; }
+
+/* sidebar */
+[data-testid="stSidebar"] { background: #14213D; }
+[data-testid="stSidebar"] [data-testid="stCheckbox"] label > div:first-of-type { background-color: rgba(255,255,255,.30) !important; }
+[data-testid="stSidebar"] [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type { background-color: #B8893B !important; }
+[data-testid="stSidebar"] * { color: #DCE3EE; }
+[data-testid="stSidebar"] h2 { color: #FFFFFF; }
+
+/* buttons */
+.stButton > button { border-radius: 10px; border: 1px solid #D5D9E0; background: #FFFFFF; font-weight: 500; }
+.stButton > button:hover { border-color: #B8893B; color: #14213D; }
+.stButton > button[kind="primary"] { background: #14213D; color: #FFFFFF; border: none; }
+.stButton > button[kind="primary"]:hover { background: #1F3A5F; color: #FFFFFF; }
+
+/* risk badge and section labels */
+.band-card { background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 16px 18px; height: 100%; }
+.band-card .lbl { font-size: 13px; color: #5B6577; font-weight: 500; margin-bottom: 10px; }
+.badge { display: inline-block; padding: 6px 14px; border-radius: 999px; color: #FFFFFF; font-weight: 650; font-size: 22px; }
+.section { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #B8893B; font-weight: 650; margin: 8px 0 2px; }
+</style>
+""", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- loading
@@ -229,11 +325,70 @@ with st.sidebar:
                "and tested on 375,546 loans issued in 2015. Location variables are not used.")
     st.caption("Decision support only. A person makes the lending decision.")
 
-st.title("Loan Default Risk Advisor")
-st.markdown("Estimate the chance that a consumer loan will not be repaid, see what drives it, "
-            "and get a plain-language explanation for the credit decision.")
+_r = load_table("results").set_index(["model", "features"])
+st.markdown(f"""
+<div class="hero">
+  <div class="eyebrow">Consumer credit · decision support</div>
+  <h1>Loan Default Risk Advisor</h1>
+  <p>Estimate the chance that a consumer loan will not be repaid, see what drives it, and get a plain-language explanation for the credit decision.</p>
+  <div class="chips">
+    <div class="chip"><b>786,820</b><span>Lending Club loans, 2012–2015</span></div>
+    <div class="chip"><b>{_r.loc[('Gradient boosting', 'full'), 'test_AUC_2015']:.3f}</b><span>AUC on unseen 2015 loans</span></div>
+    <div class="chip"><b>{_r.loc[('Gradient boosting', 'full'), 'capture_top20_pct']:.0f}%</b><span>of defaults in the riskiest 20%</span></div>
+    <div class="chip"><b>No location data</b><span>state excluded for fairness</span></div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-tab1, tab2, tab3 = st.tabs(["Loan assessment", "Portfolio insights", "Model performance"])
+tab0, tab1, tab2, tab3 = st.tabs(["Key findings", "Loan assessment", "Portfolio insights", "Model performance"])
+
+# ================================================================ TAB 0: the answer first
+with tab0:
+    _res = load_table("results").set_index(["model", "features"])
+    _pol = load_table("policy").set_index("decline_top_pct")
+    _term = load_table("term").set_index("term_months")
+    _cal = load_table("calibration")
+    _cal = _cal[_cal["model"].str.startswith("Gradient")]
+    _hi = {**META["samples"]["High-risk example"], "application_type": "Individual"}
+    _hi_60, _hi_36 = predict("borrower", {**_hi, "term_months": 60.0}), predict("borrower", {**_hi, "term_months": 36.0})
+    _cap = _res.loc[("Gradient boosting", "full"), "capture_top20_pct"]
+    _auc_b = _res.loc[("Gradient boosting", "borrower"), "test_AUC_2015"]
+    _auc_g = _res.loc[("Logistic regression", "grade only"), "test_AUC_2015"]
+    _t36, _t60 = _term.loc[36, "default_rate_pct"], _term.loc[60, "default_rate_pct"]
+    _p20, _p0 = _pol.loc[20], _pol.loc[0]
+
+    _auc_f = _res.loc[("Gradient boosting", "full"), "test_AUC_2015"]
+    _pred, _obs = _cal["mean_predicted_pct"].mean(), _cal["observed_default_pct"].mean()
+    cards = [
+        ("01", "Risky loans can be spotted in advance", f"{_cap:.1f}%", "of all 2015 defaults sit in the riskiest 20% of loans",
+         f"About twice what a random 20% would catch · AUC {_auc_f:.3f}"),
+        ("02", "The platform's grade is not needed", f"{_auc_b:.3f}", f"AUC from borrower details alone, vs {_auc_g:.3f} for the grade alone",
+         "A lender can score applicants from its own application form"),
+        ("03", "Loan term is the biggest single lever", f"{_t60:.1f}%", f"default rate on 60-month loans, vs {_t36:.1f}% on 36-month",
+         f"High-risk example: {100 * _hi_60:.1f}% on 60 months, {100 * _hi_36:.1f}% on 36"),
+        ("04", "Risk levels drift over time", f"{_obs:.1f}%", f"actual 2015 default rate, vs {_pred:.1f}% predicted",
+         "The ranking held, the level rose · re-fit on recent loans"),
+    ]
+    html = "".join(f'<div class="kcard"><div class="khead"><span class="knum">{n}</span>{t}</div>'
+                   f'<div class="kval">{v}</div><div class="kdesc">{d}</div><div class="kfoot">{f}</div></div>'
+                   for n, t, v, d, f in cards)
+    acts = [("Review the riskiest 20% before approving",
+             f"Approved-loan defaults fall from {_p0.approved_default_rate_pct}% to {_p20.approved_default_rate_pct}% "
+             f"({int(_p20.defaults_avoided):,} defaults avoided), but {int(_p20.good_loans_declined):,} good borrowers would be turned away. Flag, don't auto-decline."),
+            ("Offer a 36-month term or a smaller amount before declining",
+             f"For the high-risk example this alone moves the score from {100 * _hi_60:.1f}% to {100 * _hi_36:.1f}%."),
+            ("Re-train every year on recent loans", "The model ranks well over time, but the overall level of risk changes.")]
+    ahtml = "".join(f'<div class="act"><span class="actn">{i}</span><div><b>{t}</b><br><span>{d}</span></div></div>'
+                    for i, (t, d) in enumerate(acts, 1))
+    st.markdown(f"""
+<div class="answer">Application data alone can flag risky loans early, and a shorter term is the lender's strongest lever.</div>
+<div class="answer-sub">Tested on 375,546 Lending Club loans issued in 2015 that the model never saw during training.</div>
+<div class="kgrid">{html}</div>
+<div class="section">What a lender should do</div>
+<div class="acts">{ahtml}</div>
+<div class="answer-sub" style="margin-top:14px">Limits: only approved loans are observed; data from 2012–2015; the score supports a person's decision and does not replace it.
+Try any application in the Loan assessment tab.</div>
+""", unsafe_allow_html=True)
 
 # ================================================================ TAB 1
 with tab1:
@@ -302,16 +457,28 @@ with tab1:
     band, band_rate, band_share = band_of(p, model_key)
     el = p * row["loan_amnt"] * lgd / 100
     drv = drivers(model_key, row)
+    alt_term = 36.0 if float(row["term_months"]) == 60.0 else 60.0
+    p_alt = predict(model_key, {**row, "term_months": alt_term})
 
     st.subheader("2. Risk assessment")
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Probability of default", f"{100 * p:.1f}%",
-              delta=(f"{100 * (p - p_typ):+.1f} pts vs median applicant" if abs(p - p_typ) >= 0.0005 else None),
+              delta=(f"{100 * (p - p_typ):+.1f} pts vs median" if abs(p - p_typ) >= 0.0005 else None),
               delta_color="inverse")
-    m2.metric("Risk band", band, help="Bands: Low under 10%, Moderate 10-20%, High 20-30%, Very high 30% and above.")
-    m3.metric("Observed default rate in this band", f"{band_rate:.1f}%",
+    m2.markdown(f'<div class="band-card"><div class="lbl">Risk band</div>'
+                f'<span class="badge" style="background:{BAND_COLORS.get(band, GREY)}">{band}</span>'
+                f'<div class="lbl" style="margin:10px 0 0">Low &lt;10% · Moderate 10–20% · High 20–30% · Very high 30%+</div></div>',
+                unsafe_allow_html=True)
+    m3.metric("Actual default rate, this band", f"{band_rate:.1f}%",
               help=f"Share of 2015 test loans in the {band} band that defaulted. {band_share:.1f}% of 2015 loans fell in this band.")
     m4.metric("Expected loss", f"${el:,.0f}", help=f"Probability of default x loan amount x {lgd}% loss assumption.")
+    band_alt = band_of(p_alt, model_key)[0]
+    what_if = (f"**What-if:** with a {int(alt_term)}-month term, this application would score **{100 * p_alt:.1f}%** "
+               f"({band_alt} band, {100 * (p_alt - p):+.1f} pts).")
+    if p_alt < p - 0.005:
+        st.success(what_if + " A shorter term is an option to offer before declining.")
+    else:
+        st.caption(what_if.replace("**", ""))
 
     left, right = st.columns([3, 2])
     with left:
@@ -326,7 +493,7 @@ with tab1:
                           yaxis=dict(autorange="reversed"),
                           xaxis=dict(range=[min(-span * 0.4, float(dd["Points"].min()) * 1.5), span],
                                      title="Orange raises risk, blue lowers it", zeroline=True))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
     with right:
         st.markdown("**How to read this**")
         st.markdown(
@@ -346,7 +513,9 @@ with tab1:
         "probability_of_default_pct": round(100 * p, 1),
         "risk_band": band, "band_observed_default_pct": round(band_rate, 1),
         "median_applicant_pct": round(100 * p_typ, 1),
-        "risk_drivers": [{"group": d["group"], "change_pp": round(d["pp"], 1)} for d in drv],
+        "risk_drivers": [{"group": d["group"], "change_pp": round(d["pp"], 1),
+                          "variables_in_group": [LABELS[m] for m in d["members"]]} for d in drv],
+        "what_if_other_term": {"term_months": int(alt_term), "probability_of_default_pct": round(100 * p_alt, 1)},
         "expected_loss_usd": round(el), "loss_given_default_assumption_pct": lgd,
     }
     q = st.text_input("Optional follow-up question for the assistant",
@@ -384,7 +553,7 @@ with tab2:
         fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
         fig.update_layout(title=f"Default rate climbs from {a.default_rate_pct}% (grade A) to {gg.default_rate_pct}% (grade G)",
                           yaxis_title="Default rate (%)", xaxis_title="Lending Club grade", font=dict(size=14), height=400)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
     with r1b:
         names = {"fico_mean": "FICO score", "dti": "Debt-to-income (%)", "annual_inc": "Annual income",
                  "revol_util": "Revolving utilization (%)", "inq_last_6mths": "Inquiries, last 6 months"}
@@ -396,20 +565,20 @@ with tab2:
         lo, hi = t["default_rate_pct"].min(), t["default_rate_pct"].max()
         fig.update_layout(title=f"{names[var]}: default rate ranges from {lo}% to {hi}% across groups",
                           yaxis_title="Default rate (%)", xaxis_title=names[var], font=dict(size=14), height=400)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
 
+    term_t = load_table("term")
     r2a, r2b = st.columns(2)
     with r2a:
-        keep = ["grade (A=1..G=7)", "int_rate", "fico_mean", "dti", "default"]
-        m = ov.loc[keep, keep]
-        nice = ["Grade", "Interest rate", "FICO", "Debt-to-income", "Default"]
-        fig = px.imshow(m.values, x=nice, y=nice, text_auto=".2f", color_continuous_scale="RdBu_r",
-                        zmin=-1, zmax=1)
-        fig.update_layout(title=f"Grade and rate overlap ({m.loc['grade (A=1..G=7)', 'int_rate']:.2f}); "
-                                f"FICO much less ({m.loc['grade (A=1..G=7)', 'fico_mean']:.2f})",
-                          font=dict(size=13), height=430, coloraxis_showscale=False)
-        st.plotly_chart(fig, width="stretch")
-        st.caption("Rank correlation (Spearman). 1 = always move together, 0 = unrelated, negative = opposite directions.")
+        term_t["Term"] = term_t["term_months"].map(lambda v: f"{int(v)} months")
+        t36, t60 = term_t.set_index("term_months").loc[[36, 60], "default_rate_pct"]
+        fig = px.bar(term_t, x="Term", y="default_rate_pct", text="default_rate_pct", color="Term",
+                     color_discrete_map={"36 months": NAVY, "60 months": ORANGE}, hover_data={"loans": ":,"})
+        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside", width=0.5)
+        fig.update_layout(title=f"60-month loans default {t60 / t36:.1f}x as often as 36-month loans",
+                          yaxis=dict(title="Default rate (%)", range=[0, max(t60, 1) * 1.25]), xaxis_title="Loan term",
+                          font=dict(size=14), height=430, showlegend=False)
+        st.plotly_chart(fig, width="stretch", theme=None)
     with r2b:
         fig = px.line(yr, x="year", y="default_rate_pct", markers=True, text="default_rate_pct",
                       color_discrete_sequence=[ORANGE])
@@ -418,7 +587,27 @@ with tab2:
                                 f"to {yr.iloc[-1].default_rate_pct}% ({int(yr.iloc[-1].year)})",
                           yaxis=dict(title="Default rate (%)", range=[0, 25]), xaxis=dict(dtick=1, title="Year issued"),
                           font=dict(size=14), height=430)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
+
+    r3a, r3b = st.columns(2)
+    with r3a:
+        keep = ["grade (A=1..G=7)", "int_rate", "fico_mean", "dti", "default"]
+        m = ov.loc[keep, keep]
+        nice = ["Grade", "Interest rate", "FICO", "Debt-to-income", "Default"]
+        fig = px.imshow(m.values, x=nice, y=nice, text_auto=".2f", color_continuous_scale=[[0, "#2E6F95"], [0.5, "#FFFFFF"], [1, "#C8702A"]],
+                        zmin=-1, zmax=1)
+        fig.update_layout(title=f"Grade and rate overlap ({m.loc['grade (A=1..G=7)', 'int_rate']:.2f}); "
+                                f"FICO much less ({m.loc['grade (A=1..G=7)', 'fico_mean']:.2f})",
+                          font=dict(size=13), height=430, coloraxis_showscale=False)
+        st.plotly_chart(fig, width="stretch", theme=None)
+        st.caption("Rank correlation (Spearman). 1 = always move together, 0 = unrelated, negative = opposite directions.")
+    with r3b:
+        st.markdown("**What this means**")
+        st.markdown(
+            "- The platform sets the interest rate from its grade, so the two carry the same information.\n"
+            "- FICO overlaps with the grade only partly. The grade also reflects income, debt, term and history.\n"
+            "- So a lender without the platform grade must rebuild it from many details, which is what the "
+            "borrower-only model does (research question 2).")
 
 # ================================================================ TAB 3
 with tab3:
@@ -473,7 +662,7 @@ with tab3:
         fig.update_layout(title="Do predicted probabilities match reality?", xaxis_title="Predicted default probability (%)",
                           yaxis_title="Observed default rate (%)", font=dict(size=14), height=420,
                           legend=dict(orientation="h", y=-0.25))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
         st.caption(f"Each dot is one tenth of 2015 loans, sorted by predicted risk. On average the model predicted "
                    f"{cal['mean_predicted_pct'].mean():.1f}% and {cal['observed_default_pct'].mean():.1f}% defaulted: "
                    "2015 was riskier than the training years, so the ranking held but the level ran low.")
@@ -482,9 +671,10 @@ with tab3:
         imp["feature"] = imp["feature"].map(lambda f: LABELS.get(f, f))
         fig = px.bar(imp, x="AUC_drop", y="feature", orientation="h", color_discrete_sequence=[NAVY], text="AUC_drop")
         fig.update_traces(texttemplate="%{text:.3f}", textposition="outside", cliponaxis=False)
+        fig.update_xaxes(range=[0, float(imp["AUC_drop"].max()) * 1.2])
         fig.update_layout(title="Most important borrower variables", xaxis_title="Drop in AUC when the variable is shuffled",
                           yaxis_title="", font=dict(size=14), height=420)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
 
     with st.expander("By loan term, fairness check, and limitations"):
         st.dataframe(load_table("by_term"), hide_index=True, width="stretch")
