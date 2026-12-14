@@ -1,0 +1,331 @@
+{
+ "borrower_num": [
+  "loan_amnt",
+  "term_months",
+  "annual_inc",
+  "dti",
+  "fico_mean",
+  "emp_length_yrs",
+  "credit_history_yrs",
+  "delinq_2yrs",
+  "inq_last_6mths",
+  "open_acc",
+  "total_acc",
+  "pub_rec",
+  "pub_rec_bankruptcies",
+  "revol_bal",
+  "revol_util",
+  "mort_acc"
+ ],
+ "borrower_cat": [
+  "home_ownership",
+  "verification_status",
+  "purpose",
+  "application_type"
+ ],
+ "platform_num": [
+  "int_rate"
+ ],
+ "platform_cat": [
+  "grade",
+  "sub_grade"
+ ],
+ "reference": {
+  "loan_amnt": 12375.0,
+  "term_months": 36.0,
+  "annual_inc": 63000.0,
+  "dti": 17.16,
+  "fico_mean": 692.0,
+  "emp_length_yrs": 6.0,
+  "credit_history_yrs": 14.666666666666666,
+  "delinq_2yrs": 0.0,
+  "inq_last_6mths": 0.0,
+  "open_acc": 11.0,
+  "total_acc": 24.0,
+  "pub_rec": 0.0,
+  "pub_rec_bankruptcies": 0.0,
+  "revol_bal": 11906.0,
+  "revol_util": 58.0,
+  "mort_acc": 1.0,
+  "int_rate": 13.68,
+  "home_ownership": "MORTGAGE",
+  "verification_status": "Verified",
+  "purpose": "debt_consolidation",
+  "application_type": "Individual",
+  "grade": "B",
+  "sub_grade": "B3"
+ },
+ "groups": {
+  "Loan size and term": [
+   "loan_amnt",
+   "term_months"
+  ],
+  "Credit score and history": [
+   "fico_mean",
+   "credit_history_yrs",
+   "delinq_2yrs",
+   "pub_rec",
+   "pub_rec_bankruptcies",
+   "inq_last_6mths"
+  ],
+  "Debt load and credit use": [
+   "dti",
+   "revol_util",
+   "revol_bal",
+   "open_acc",
+   "total_acc",
+   "mort_acc"
+  ],
+  "Income and employment": [
+   "annual_inc",
+   "emp_length_yrs",
+   "verification_status",
+   "home_ownership"
+  ],
+  "Loan purpose": [
+   "purpose",
+   "application_type"
+  ],
+  "Platform grade and rate": [
+   "grade",
+   "sub_grade",
+   "int_rate"
+  ]
+ },
+ "bands": [
+  {
+   "band": "Low",
+   "low": 0,
+   "high": 0.1
+  },
+  {
+   "band": "Moderate",
+   "low": 0.1,
+   "high": 0.2
+  },
+  {
+   "band": "High",
+   "low": 0.2,
+   "high": 0.3
+  },
+  {
+   "band": "Very high",
+   "low": 0.3,
+   "high": 1.0
+  }
+ ],
+ "samples": {
+  "Low-risk example": {
+   "loan_amnt": 10600.0,
+   "term_months": 36.0,
+   "annual_inc": 60000.0,
+   "dti": 22.54,
+   "fico_mean": 747.0,
+   "emp_length_yrs": 2.0,
+   "credit_history_yrs": 27.581108829568787,
+   "delinq_2yrs": 0.0,
+   "inq_last_6mths": 0.0,
+   "open_acc": 24.0,
+   "total_acc": 33.0,
+   "pub_rec": 0.0,
+   "pub_rec_bankruptcies": 0.0,
+   "revol_bal": 8143.0,
+   "revol_util": 12.0,
+   "mort_acc": 0.0,
+   "int_rate": 6.24,
+   "home_ownership": "RENT",
+   "verification_status": "Not Verified",
+   "purpose": "debt_consolidation",
+   "application_type": "Individual",
+   "grade": "A",
+   "sub_grade": "A2",
+   "actual_outcome": "Fully paid",
+   "score": 0.06
+  },
+  "Moderate-risk example": {
+   "loan_amnt": 18500.0,
+   "term_months": 36.0,
+   "annual_inc": 55000.0,
+   "dti": 30.94,
+   "fico_mean": 697.0,
+   "emp_length_yrs": 4.0,
+   "credit_history_yrs": 17.49486652977413,
+   "delinq_2yrs": 0.0,
+   "inq_last_6mths": 1.0,
+   "open_acc": 18.0,
+   "total_acc": 25.0,
+   "pub_rec": 0.0,
+   "pub_rec_bankruptcies": 0.0,
+   "revol_bal": 26551.0,
+   "revol_util": 75.9,
+   "mort_acc": 1.0,
+   "int_rate": 12.69,
+   "home_ownership": "MORTGAGE",
+   "verification_status": "Not Verified",
+   "purpose": "credit_card",
+   "application_type": "Individual",
+   "grade": "C",
+   "sub_grade": "C2",
+   "actual_outcome": "Fully paid",
+   "score": 0.16
+  },
+  "High-risk example": {
+   "loan_amnt": 26400.0,
+   "term_months": 60.0,
+   "annual_inc": 55000.0,
+   "dti": 11.06,
+   "fico_mean": 722.0,
+   "emp_length_yrs": 10.0,
+   "credit_history_yrs": 19.74811772758385,
+   "delinq_2yrs": 1.0,
+   "inq_last_6mths": 0.0,
+   "open_acc": 12.0,
+   "total_acc": 25.0,
+   "pub_rec": 2.0,
+   "pub_rec_bankruptcies": 1.0,
+   "revol_bal": 4772.0,
+   "revol_util": 29.3,
+   "mort_acc": 0.0,
+   "int_rate": 19.99,
+   "home_ownership": "RENT",
+   "verification_status": "Source Verified",
+   "purpose": "major_purchase",
+   "application_type": "Individual",
+   "grade": "E",
+   "sub_grade": "E4",
+   "actual_outcome": "Defaulted",
+   "score": 0.4
+  }
+ },
+ "options": {
+  "home_ownership": [
+   "MORTGAGE",
+   "OTHER",
+   "OWN",
+   "RENT"
+  ],
+  "verification_status": [
+   "Not Verified",
+   "Source Verified",
+   "Verified"
+  ],
+  "purpose": [
+   "car",
+   "credit_card",
+   "debt_consolidation",
+   "home_improvement",
+   "house",
+   "major_purchase",
+   "medical",
+   "moving",
+   "other",
+   "renewable_energy",
+   "small_business",
+   "vacation",
+   "wedding"
+  ],
+  "application_type": [
+   "Individual"
+  ],
+  "grade": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "F",
+   "G"
+  ],
+  "sub_grade": [
+   "A1",
+   "A2",
+   "A3",
+   "A4",
+   "A5",
+   "B1",
+   "B2",
+   "B3",
+   "B4",
+   "B5",
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "C5",
+   "D1",
+   "D2",
+   "D3",
+   "D4",
+   "D5",
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "F1",
+   "F2",
+   "F3",
+   "F4",
+   "F5",
+   "G1",
+   "G2",
+   "G3",
+   "G4",
+   "G5"
+  ]
+ },
+ "rate_by_subgrade": {
+  "A1": 6.03,
+  "A2": 6.62,
+  "A3": 7.62,
+  "A4": 7.9,
+  "A5": 8.9,
+  "B1": 9.67,
+  "B2": 10.99,
+  "B3": 11.99,
+  "B4": 12.49,
+  "B5": 12.99,
+  "C1": 13.68,
+  "C2": 14.27,
+  "C3": 14.64,
+  "C4": 15.31,
+  "C5": 15.61,
+  "D1": 16.59,
+  "D2": 17.57,
+  "D3": 18.25,
+  "D4": 18.92,
+  "D5": 19.47,
+  "E1": 19.99,
+  "E2": 20.49,
+  "E3": 21.18,
+  "E4": 21.98,
+  "E5": 22.45,
+  "F1": 23.43,
+  "F2": 24.08,
+  "F3": 24.5,
+  "F4": 24.99,
+  "F5": 25.57,
+  "G1": 25.8,
+  "G2": 25.83,
+  "G3": 25.89,
+  "G4": 25.99,
+  "G5": 26.06
+ },
+ "best_params": {
+  "borrower": {
+   "learning_rate": 0.1,
+   "max_iter": 200,
+   "max_leaf_nodes": 15
+  },
+  "full": {
+   "learning_rate": 0.1,
+   "max_iter": 200,
+   "max_leaf_nodes": 15
+  }
+ },
+ "versions": {
+  "scikit-learn": "1.9.1",
+  "pandas": "3.0.5",
+  "numpy": "2.5.3"
+ }
+}

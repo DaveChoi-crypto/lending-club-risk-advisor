@@ -1,0 +1,11 @@
+model,features,valid_AUC,seconds,params
+Logistic regression,borrower,0.6947,1,
+Logistic regression,full,0.7085,2,
+Gradient boosting,borrower,0.6994,6,"{""learning_rate"": 0.05, ""max_iter"": 400, ""max_leaf_nodes"": 31}"
+Gradient boosting,borrower,0.6983,5,"{""learning_rate"": 0.08, ""max_iter"": 300, ""max_leaf_nodes"": 31}"
+Gradient boosting,borrower,0.6942,6,"{""learning_rate"": 0.08, ""max_iter"": 300, ""max_leaf_nodes"": 63}"
+Gradient boosting,borrower,0.7006,3,"{""learning_rate"": 0.1, ""max_iter"": 200, ""max_leaf_nodes"": 15}"
+Gradient boosting,full,0.7079,8,"{""learning_rate"": 0.05, ""max_iter"": 400, ""max_leaf_nodes"": 31}"
+Gradient boosting,full,0.7066,6,"{""learning_rate"": 0.08, ""max_iter"": 300, ""max_leaf_nodes"": 31}"
+Gradient boosting,full,0.7018,7,"{""learning_rate"": 0.08, ""max_iter"": 300, ""max_leaf_nodes"": 63}"
+Gradient boosting,full,0.709,3,"{""learning_rate"": 0.1, ""max_iter"": 200, ""max_leaf_nodes"": 15}"

@@ -1,0 +1,3 @@
+model,test_AUC_2015
+Full model without state (deployed),0.7343
+Full model with state,0.7359

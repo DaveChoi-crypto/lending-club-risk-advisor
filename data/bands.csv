@@ -1,0 +1,9 @@
+model,band,low,high,share_of_loans_pct,observed_default_pct
+borrower,Low,0.0,0.1,27.2,7.0
+borrower,Moderate,0.1,0.2,39.5,16.4
+borrower,High,0.2,0.3,19.5,27.8
+borrower,Very high,0.3,1.0,13.9,45.9
+full,Low,0.0,0.1,31.9,6.8
+full,Moderate,0.1,0.2,34.6,16.9
+full,High,0.2,0.3,18.1,28.1
+full,Very high,0.3,1.0,15.4,45.8

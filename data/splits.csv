@@ -1,0 +1,5 @@
+split,loans,default_rate_pct
+train 2012-2013,188171,15.8
+validation 2014,223103,18.4
+train+validation 2012-2014,411274,17.2
+test 2015,375546,20.2

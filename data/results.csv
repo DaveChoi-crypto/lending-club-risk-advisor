@@ -1,0 +1,6 @@
+model,features,test_AUC_2015,capture_top20_pct,precision_top20_pct
+Gradient boosting,full,0.734,42.3,42.7
+Logistic regression,full,0.731,42.1,42.5
+Gradient boosting,borrower,0.721,41.4,41.7
+Logistic regression,borrower,0.712,40.9,41.3
+Logistic regression,grade only,0.701,38.1,38.5
